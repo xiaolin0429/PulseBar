@@ -2,11 +2,14 @@ import AppKit
 import SwiftUI
 
 struct SettingsView: View {
-    private static let moduleRowStride: CGFloat = 49
+    private static let fallbackRowStride: CGFloat = 49
 
     @EnvironmentObject private var model: AppModel
+    @Environment(\.locale) private var locale
     @State private var confirmReset = false
     @State private var draggedModule: MenuBarModule?
+    @State private var moduleRowFrames: [MenuBarModule: CGRect] = [:]
+    @State private var copyFeedbackToken: UUID?
     @GestureState private var moduleDragOffset: CGFloat = 0
 
     var body: some View {
@@ -20,7 +23,7 @@ struct SettingsView: View {
             privacySettings
                 .tabItem { Label("隐私与关于", systemImage: "hand.raised") }
         }
-        .frame(width: 600, height: 440)
+        .frame(width: 600, height: 530)
         .background {
             SettingsWindowRegistrationView()
                 .frame(width: 0, height: 0)
@@ -42,6 +45,17 @@ struct SettingsView: View {
         } message: {
             Text(model.systemIntegrationError ?? "")
         }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in
+            model.refreshLoginItemStatus()
+        }
+        .task(id: copyFeedbackToken) {
+            guard copyFeedbackToken != nil else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            copyFeedbackToken = nil
+        }
     }
 
     private var generalSettings: some View {
@@ -54,7 +68,10 @@ struct SettingsView: View {
                         set: { model.setLaunchAtLogin($0) }
                     )
                 )
-                loginItemStatus
+                LoginItemStatusView(
+                    status: model.loginItemStatus,
+                    openSystemSettings: model.openLoginItemSettings
+                )
 
                 Toggle("在 Dock 中显示图标", isOn: $model.settings.showDockIcon)
 
@@ -80,44 +97,13 @@ struct SettingsView: View {
         .padding(12)
     }
 
-    @ViewBuilder
-    private var loginItemStatus: some View {
-        switch model.loginItemStatus {
-        case .enabled:
-            Label("登录项已启用", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .font(.caption)
-        case .requiresApproval:
-            HStack {
-                Label("等待系统批准", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                Spacer()
-                Button("打开系统设置") { model.openLoginItemSettings() }
-            }
-            .font(.caption)
-        case .disabled:
-            Text("默认关闭；开启后由 macOS 管理登录项。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .notFound:
-            Text("当前构建无法注册为登录项。请从“应用程序”目录运行签名版本。")
-                .font(.caption)
-                .foregroundStyle(.orange)
-        }
-    }
-
     private var menuBarSettings: some View {
         Form {
             Section("实时预览") {
-                HStack {
-                    Spacer()
-                    MenuBarLabelView(summary: .preview, preferences: model.menuBarPreferences)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(.regularMaterial, in: Capsule())
-                    Spacer()
-                }
-                .padding(.vertical, 6)
+                MenuBarLivePreviewRow(
+                    presentation: model.menuBarPresentation,
+                    preferences: model.menuBarPreferences
+                )
             }
 
             Section("样式") {
@@ -140,6 +126,12 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .coordinateSpace(name: "moduleOrderList")
+        .onPreferenceChange(ModuleRowFramePreferenceKey.self) { frames in
+            if draggedModule == nil {
+                moduleRowFrames = frames
+            }
+        }
         .padding(12)
     }
 
@@ -147,41 +139,70 @@ struct SettingsView: View {
         let isVisible = model.settings.visibleModules.contains(module)
         let orderedModules = model.settings.orderedModules
         let index = orderedModules.firstIndex(of: module)
-        return HStack(spacing: 12) {
-            Text(moduleLabel(module))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Toggle(
-                moduleLabel(module),
-                isOn: Binding(
-                    get: { model.settings.visibleModules.contains(module) },
-                    set: { model.toggleModule(module, visible: $0) }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Text(moduleLabel(module))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Toggle(
+                    moduleLabel(module),
+                    isOn: Binding(
+                        get: { model.settings.visibleModules.contains(module) },
+                        set: { model.toggleModule(module, visible: $0) }
+                    )
                 )
-            )
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .frame(width: 42, alignment: .trailing)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .frame(width: 42, alignment: .trailing)
 
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-                .gesture(moduleReorderGesture(for: module))
-                .help("上下拖动调整模块顺序")
-                .accessibilityLabel(Text(moduleLabel(module)))
-                .accessibilityHint("上下拖动调整模块顺序")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment:
-                        withAnimation { model.moveModule(module, offset: 1) }
-                    case .decrement:
-                        withAnimation { model.moveModule(module, offset: -1) }
-                    @unknown default:
-                        break
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+                    .gesture(moduleReorderGesture(for: module))
+                    .help("上下拖动调整模块顺序")
+                    .accessibilityLabel(Text(moduleLabel(module)))
+                    .accessibilityHint("上下拖动调整模块顺序")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment:
+                            withAnimation { model.moveModule(module, offset: 1) }
+                        case .decrement:
+                            withAnimation { model.moveModule(module, offset: -1) }
+                        @unknown default:
+                            break
+                        }
                     }
+            }
+
+            if module == .disk && model.settings.menuBarPreset != .complete {
+                if isVisible {
+                    HStack(spacing: 6) {
+                        Text("已启用，仅在「完整」密度中显示")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("切换为完整") {
+                            model.settings.menuBarPreset = .complete
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                    }
+                } else {
+                    Text("仅在「完整」密度中显示")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
+            }
         }
         .padding(.vertical, 2)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ModuleRowFramePreferenceKey.self,
+                    value: [module: proxy.frame(in: .named("moduleOrderList"))]
+                )
+            }
+        }
         .background {
             if draggedModule == module {
                 RoundedRectangle(cornerRadius: 6)
@@ -239,17 +260,39 @@ struct SettingsView: View {
     private func constrainedDragOffset(for module: MenuBarModule) -> CGFloat {
         let orderedModules = model.settings.orderedModules
         guard let index = orderedModules.firstIndex(of: module) else { return 0 }
-        let minimum = -CGFloat(index) * Self.moduleRowStride
-        let maximum = CGFloat(orderedModules.count - index - 1) * Self.moduleRowStride
+        if let firstModule = orderedModules.first,
+           let lastModule = orderedModules.last,
+           let firstFrame = moduleRowFrames[firstModule],
+           let lastFrame = moduleRowFrames[lastModule],
+           let currentFrame = moduleRowFrames[module] {
+            let minimum = firstFrame.minY - currentFrame.minY
+            let maximum = lastFrame.minY - currentFrame.minY
+            return min(max(moduleDragOffset, minimum), maximum)
+        }
+        let minimum = -CGFloat(index) * Self.fallbackRowStride
+        let maximum = CGFloat(orderedModules.count - index - 1) * Self.fallbackRowStride
         return min(max(moduleDragOffset, minimum), maximum)
     }
 
-    /// 将纵向位移除以固定行距并取整，限制目标索引后以动画提交排序。
+    /// 按实测行中心距找到最接近的目标索引（缺少布局坐标时回退固定行距），以动画提交排序。
     private func moveModuleAfterDrag(_ module: MenuBarModule, verticalTranslation: CGFloat) {
         let orderedModules = model.settings.orderedModules
         guard let sourceIndex = orderedModules.firstIndex(of: module) else { return }
-        let rowDelta = Int((verticalTranslation / Self.moduleRowStride).rounded())
-        let targetIndex = min(max(sourceIndex + rowDelta, 0), orderedModules.count - 1)
+
+        let targetIndex: Int
+        if let currentFrame = moduleRowFrames[module],
+           orderedModules.allSatisfy({ moduleRowFrames[$0] != nil }) {
+            let projectedMidY = currentFrame.midY + verticalTranslation
+            targetIndex = orderedModules.indices.min { lhs, rhs in
+                let lhsDistance = abs(moduleRowFrames[orderedModules[lhs]]!.midY - projectedMidY)
+                let rhsDistance = abs(moduleRowFrames[orderedModules[rhs]]!.midY - projectedMidY)
+                return lhsDistance < rhsDistance
+            } ?? sourceIndex
+        } else {
+            let rowDelta = Int((verticalTranslation / Self.fallbackRowStride).rounded())
+            targetIndex = min(max(sourceIndex + rowDelta, 0), orderedModules.count - 1)
+        }
+
         guard targetIndex != sourceIndex else { return }
 
         withAnimation(.easeInOut(duration: 0.15)) {
@@ -317,6 +360,21 @@ struct SettingsView: View {
                 Text("指标由公开的 Mach、BSD、Foundation、IOKit、Network 与 SystemConfiguration API 提供。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Link(
+                    "反馈问题 (GitHub Issues)",
+                    destination: URL(string: "https://github.com/xiaolin0429/PulseBar/issues")!
+                )
+                Link("隐私政策", destination: privacyPolicyURL)
+                HStack(spacing: 10) {
+                    Button("复制环境信息") {
+                        copyEnvironmentInfo()
+                    }
+                    if copyFeedbackToken != nil {
+                        Label("已复制到剪贴板", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -348,9 +406,80 @@ struct SettingsView: View {
 
     private var appVersion: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "1.0.0"
+            ?? "1.0.1"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return "\(version) (\(build))"
+    }
+
+    private var privacyPolicyURL: URL {
+        let isChinese = locale.identifier.lowercased().hasPrefix("zh")
+            || locale.language.languageCode?.identifier == "zh"
+        let path = isChinese
+            ? "https://github.com/xiaolin0429/PulseBar/blob/main/doc/zh-CN/PRIVACY.md"
+            : "https://github.com/xiaolin0429/PulseBar/blob/main/doc/en/PRIVACY.md"
+        return URL(string: path)!
+    }
+
+    private var architecture: String {
+        #if arch(arm64)
+        return "arm64"
+        #elseif arch(x86_64)
+        return "x86_64"
+        #else
+        return "unknown"
+        #endif
+    }
+
+    private var environmentInfoText: String {
+        "App: PulseBar \(appVersion)\nmacOS: \(ProcessInfo.processInfo.operatingSystemVersionString)\nArch: \(architecture)"
+    }
+
+    private func copyEnvironmentInfo() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(environmentInfoText, forType: .string)
+        copyFeedbackToken = UUID()
+    }
+}
+
+private struct MenuBarLivePreviewRow: View {
+    @ObservedObject var presentation: MenuBarPresentationState
+    let preferences: MenuBarPreferences
+
+    var body: some View {
+        let hasLiveMetric = presentation.summary.hasAnyMetric
+        let summary = hasLiveMetric ? presentation.summary : .preview
+
+        VStack(spacing: 6) {
+            HStack {
+                Spacer()
+                MenuBarLabelView(summary: summary, preferences: preferences)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.regularMaterial, in: Capsule())
+                Spacer()
+            }
+            if !hasLiveMetric {
+                Text("当前显示示例数据")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if presentation.summary.isPaused {
+                Text("已暂停（显示最近一次快照）")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+private struct ModuleRowFramePreferenceKey: PreferenceKey {
+    static let defaultValue: [MenuBarModule: CGRect] = [:]
+
+    static func reduce(
+        value: inout [MenuBarModule: CGRect],
+        nextValue: () -> [MenuBarModule: CGRect]
+    ) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }
 

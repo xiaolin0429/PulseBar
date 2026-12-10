@@ -4,21 +4,24 @@ public enum MetricFormatter {
     public struct TwoLineColumn: Equatable, Sendable {
         public let top: String
         public let bottom: String
+        public let minWidth: Int
 
-        public init(top: String, bottom: String) {
+        public init(top: String, bottom: String, minWidth: Int = 0) {
             self.top = top
             self.bottom = bottom
+            self.minWidth = minWidth
         }
     }
+
+    private static let binaryByteFormatter = LockedByteCountFormatter(countStyle: .binary)
+    private static let decimalByteFormatter = LockedByteCountFormatter(countStyle: .decimal)
 
     public static func bytes(
         _ value: UInt64,
         unitSystem: UnitSystem = .mixedDefault
     ) -> String {
-        ByteCountFormatter.string(
-            fromByteCount: Int64(clamping: value),
-            countStyle: unitSystem == .decimal ? .decimal : .binary
-        )
+        let formatter = unitSystem == .decimal ? decimalByteFormatter : binaryByteFormatter
+        return formatter.string(fromByteCount: Int64(clamping: value))
     }
 
     public static func bytesPerSecond(
@@ -26,8 +29,19 @@ public enum MetricFormatter {
         unitSystem: UnitSystem = .mixedDefault
     ) -> String {
         guard value.isFinite, value >= 0 else { return "—" }
-        let style: ByteCountFormatter.CountStyle = unitSystem == .binary ? .binary : .decimal
-        return "\(ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: style))/s"
+        let formatter = unitSystem == .binary ? binaryByteFormatter : decimalByteFormatter
+        return "\(formatter.string(fromByteCount: Int64(value)))/s"
+    }
+
+    public static func compactPercent(_ value: Double, decimals: Bool) -> String {
+        guard value.isFinite else { return "—" }
+        if !decimals {
+            return "\(Int(value.rounded()))%"
+        }
+        let tenths = Int((value * 10).rounded())
+        let whole = tenths / 10
+        let frac = abs(tenths % 10)
+        return "\(whole).\(frac)%"
     }
 
     public static func compactBytes(
@@ -56,7 +70,7 @@ public enum MetricFormatter {
         guard !columns.isEmpty else { return "" }
 
         let paddedColumns = columns.map { column in
-            let width = max(column.top.count, column.bottom.count)
+            let width = max(column.top.count, column.bottom.count, column.minWidth)
             return (
                 top: centered(column.top, width: width),
                 bottom: centered(column.bottom, width: width)
@@ -108,5 +122,22 @@ public enum MetricFormatter {
         return String(repeating: " ", count: leading)
             + value
             + String(repeating: " ", count: trailing)
+    }
+}
+
+private final class LockedByteCountFormatter: @unchecked Sendable {
+    private let lock = NSLock()
+    private let formatter: ByteCountFormatter
+
+    init(countStyle: ByteCountFormatter.CountStyle) {
+        let instance = ByteCountFormatter()
+        instance.countStyle = countStyle
+        self.formatter = instance
+    }
+
+    func string(fromByteCount count: Int64) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return formatter.string(fromByteCount: count)
     }
 }

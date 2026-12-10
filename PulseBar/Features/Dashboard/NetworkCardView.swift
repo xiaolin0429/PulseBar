@@ -4,6 +4,9 @@ struct NetworkCardView: View {
     let metric: MetricValue<NetworkSnapshot>
     let downloadHistory: [HistoryPoint]
     let uploadHistory: [HistoryPoint]
+    let historyWindow: HistoryWindow
+    let windowEnd: ContinuousClock.Instant?
+    let onResetSessionTotals: () -> Void
     @State private var explanationExpanded = false
     @Environment(\.unitSystem) private var unitSystem
     @Environment(\.locale) private var locale
@@ -41,7 +44,7 @@ struct NetworkCardView: View {
                     }
 
                     if snapshot.rateState == .warmingUp {
-                        Text("接口已切换，正在建立新基线…")
+                        Text("正在建立网络速率基线…")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -52,24 +55,32 @@ struct NetworkCardView: View {
                         primaryName: String(localized: "下载", locale: locale),
                         secondaryName: String(localized: "上传", locale: locale),
                         primaryColor: .teal,
-                        secondaryColor: .pink
+                        secondaryColor: .pink,
+                        historyWindow: historyWindow,
+                        windowEnd: windowEnd
                     )
 
-                    HStack {
-                        MetricValueRow(
-                            label: "本次下载",
-                            value: MetricFormatter.bytes(
-                                snapshot.sessionDownloadedBytes,
-                                unitSystem: unitSystem
+                    VStack(alignment: .trailing, spacing: 4) {
+                        HStack {
+                            MetricValueRow(
+                                label: "本次下载",
+                                value: MetricFormatter.bytes(
+                                    snapshot.sessionDownloadedBytes,
+                                    unitSystem: unitSystem
+                                )
                             )
-                        )
-                        MetricValueRow(
-                            label: "本次上传",
-                            value: MetricFormatter.bytes(
-                                snapshot.sessionUploadedBytes,
-                                unitSystem: unitSystem
+                            MetricValueRow(
+                                label: "本次上传",
+                                value: MetricFormatter.bytes(
+                                    snapshot.sessionUploadedBytes,
+                                    unitSystem: unitSystem
+                                )
                             )
-                        )
+                        }
+                        Button("重置本次计数", action: onResetSessionTotals)
+                            .buttonStyle(.link)
+                            .font(.caption2)
+                            .accessibilityLabel("重置本次下载与上传累计流量")
                     }
 
                     DisclosureGroup(
@@ -139,11 +150,11 @@ struct NetworkCardView: View {
     private func kindLabel(_ kind: NetworkInterfaceKind) -> String {
         switch kind {
         case .wifi: "Wi‑Fi"
-        case .ethernet, .wired: "Ethernet"
+        case .ethernet, .wired: String(localized: "以太网", locale: locale)
         case .vpn: "VPN"
-        case .cellular: "Cellular"
-        case .other: "Other"
-        case .unknown: "Unknown"
+        case .cellular: String(localized: "蜂窝网络", locale: locale)
+        case .other: String(localized: "其他", locale: locale)
+        case .unknown: String(localized: "未知", locale: locale)
         }
     }
 }

@@ -1640,6 +1640,476 @@
           }
         }
       }
+    },
+    "压力待上报": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressure Pending"
+          }
+        }
+      }
+    },
+    "系统尚未上报内存压力事件，内存占用数值仍实时监测。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS has not reported a memory pressure event yet; memory usage is still monitored in real time."
+          }
+        }
+      }
+    },
+    "顶部菜单栏效果预览 · 点击“开始使用”后，请从屏幕右上角菜单栏打开 PulseBar。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar preview · After clicking Get Started, open PulseBar from the top-right menu bar."
+          }
+        }
+      }
+    },
+    "当前显示示例数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing sample data"
+          }
+        }
+      }
+    },
+    "已暂停（显示最近一次快照）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused (showing latest snapshot)"
+          }
+        }
+      }
+    },
+    "已启用，仅在「完整」密度中显示": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled; shown only in Complete density"
+          }
+        }
+      }
+    },
+    "切换为完整": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Complete"
+          }
+        }
+      }
+    },
+    "仅在「完整」密度中显示": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown only in Complete density"
+          }
+        }
+      }
+    },
+    "反馈问题 (GitHub Issues)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report an Issue (GitHub Issues)"
+          }
+        }
+      }
+    },
+    "隐私政策": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "复制环境信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Environment Info"
+          }
+        }
+      }
+    },
+    "已复制到剪贴板": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied to clipboard"
+          }
+        }
+      }
+    },
+    "60秒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60s"
+          }
+        }
+      }
+    },
+    "2分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2m"
+          }
+        }
+      }
+    },
+    "5分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5m"
+          }
+        }
+      }
+    },
+    "暂停监控 (⌘P)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause Monitoring (⌘P)"
+          }
+        }
+      }
+    },
+    "继续监控 (⌘P)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Monitoring (⌘P)"
+          }
+        }
+      }
+    },
+    "打开设置 (⌘,)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings (⌘,)"
+          }
+        }
+      }
+    },
+    "退出 PulseBar (⌘Q)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit PulseBar (⌘Q)"
+          }
+        }
+      }
+    },
+    "每 %lld 秒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %lld s"
+          }
+        }
+      }
+    },
+    "更新于 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@"
+          }
+        }
+      }
+    },
+    "-60秒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-60s"
+          }
+        }
+      }
+    },
+    "-2分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-2m"
+          }
+        }
+      }
+    },
+    "-5分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-5m"
+          }
+        }
+      }
+    },
+    "现在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        }
+      }
+    },
+    "峰值 %lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak %lld%%"
+          }
+        }
+      }
+    },
+    "峰值 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak %@"
+          }
+        }
+      }
+    },
+    "最近值 %lld%%，峰值 %lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest %1$lld%%, peak %2$lld%%"
+          }
+        }
+      }
+    },
+    "%@ %@，%@ %@，峰值 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@, %3$@ %4$@, peak %5$@"
+          }
+        }
+      }
+    },
+    "CPU 使用率来自 Mach host_processor_info 的周期差分；百分比以总可用核心 100% 归一化，与活动监视器口径一致。负载平均值为系统 1、5、15 分钟平均就绪队列长度。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU usage is computed from periodic Mach host_processor_info deltas and normalized to 100% across all logical cores, matching Activity Monitor. Load averages show the 1-, 5-, and 15-minute run-queue averages."
+          }
+        }
+      }
+    },
+    "以太网": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ethernet"
+          }
+        }
+      }
+    },
+    "蜂窝网络": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellular"
+          }
+        }
+      }
+    },
+    "其他": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
+    "未知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
+          }
+        }
+      }
+    },
+    "正在建立网络速率基线…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Establishing network rate baseline…"
+          }
+        }
+      }
+    },
+    "重置本次计数": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Session Totals"
+          }
+        }
+      }
+    },
+    "重置本次下载与上传累计流量": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset session download and upload totals"
+          }
+        }
+      }
+    },
+    "%@ 可用 / 共 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ free / %2$@ total"
+          }
+        }
+      }
+    },
+    "CPU %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %@"
+          }
+        }
+      }
+    },
+    "内存 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory %@"
+          }
+        }
+      }
+    },
+    "磁盘可用 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk free %@"
+          }
+        }
+      }
+    },
+    "网络下载 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network download %@"
+          }
+        }
+      }
+    },
+    "下载 %@，上传 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download %1$@, upload %2$@"
+          }
+        }
+      }
+    },
+    "，": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        }
+      }
+    },
+    "已暂停，%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused, %@"
+          }
+        }
+      }
+    },
+    "%@，负载偏高": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, high load"
+          }
+        }
+      }
+    },
+    "%@，负载严重": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, critical load"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

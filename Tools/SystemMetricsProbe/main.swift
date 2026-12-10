@@ -8,33 +8,42 @@ struct SystemMetricsProbe {
         print("architecture: \(architecture)")
         print("os: \(ProcessInfo.processInfo.operatingSystemVersionString)")
 
-        timedProbe("CPU ticks") {
+        await timedProbe("CPU ticks") {
             let ticks = try MachCPURawReader().readTicks()
             return "\(ticks.count) logical processors"
         }
 
-        timedProbe("VM statistics") {
+        await timedProbe("VM statistics") {
             let stats = try MachMemoryRawReader().readVMStatistics()
             return "pageSize=\(stats.pageSize), activePages=\(stats.activePages)"
         }
 
-        timedProbe("Swap") {
+        await timedProbe("Swap") {
             let swap = try MachMemoryRawReader().readSwapUsage()
             return "used=\(swap?.usedBytes ?? 0), total=\(swap?.totalBytes ?? 0)"
         }
 
-        timedProbe("Network counters") {
+        await timedProbe("Memory pressure") {
+            let sysctlState = SystemMemoryPressureMonitor.readSystemPressureLevel()
+            let monitorState = await SystemMemoryPressureMonitor().currentPressure()
+            guard let sysctlState else {
+                throw ProbeFailure.unavailable("kern.memorystatus_vm_pressure_level returned nil")
+            }
+            return "sysctl=\(sysctlState.rawValue), monitor=\(monitorState.rawValue)"
+        }
+
+        await timedProbe("Network counters") {
             let counters = try BSDInterfaceCounterReader().readInterfaceCounters()
             let primary = SystemPrimaryInterfaceResolver().primaryInterfaceName() ?? "none"
             return "\(counters.count) interfaces, primary=\(primary)"
         }
 
-        timedProbe("Volume capacity") {
+        await timedProbe("Volume capacity") {
             let volumes = try VolumeCapacityRawReader().readVolumes()
             return "\(volumes.count) local volumes"
         }
 
-        timedProbe("Disk I/O") {
+        await timedProbe("Disk I/O") {
             let counters = try IOKitDiskRawReader().readDeviceCounters()
             return "\(counters.count) block storage counters"
         }
@@ -42,11 +51,16 @@ struct SystemMetricsProbe {
         await probeDeltas()
     }
 
-    private static func timedProbe(_ name: String, operation: () throws -> String) {
+    private enum ProbeFailure: Error {
+        case unavailable(String)
+    }
+
+    @MainActor
+    private static func timedProbe(_ name: String, operation: () async throws -> String) async {
         let clock = ContinuousClock()
         let started = clock.now
         do {
-            let detail = try operation()
+            let detail = try await operation()
             let milliseconds = started.duration(to: clock.now).milliseconds
             print("PASS \(name): \(detail), \(format(milliseconds)) ms")
         } catch {

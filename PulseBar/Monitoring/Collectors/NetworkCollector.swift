@@ -112,6 +112,12 @@ public actor NetworkCollector {
         previousInstant = nil
     }
 
+    /// 仅清零本次会话累计的下载与上传字节数，保留接口速率基线。
+    public func resetSessionTotals() {
+        sessionDownloadedBytes = 0
+        sessionUploadedBytes = 0
+    }
+
     /// 优先使用系统主接口；不可用时按 VPN、以太网类接口、其他接口的顺序选择。
     private func selectInterface(from counters: [InterfaceCounter]) -> InterfaceCounter? {
         if let primaryName = interfaceResolver.primaryInterfaceName(),

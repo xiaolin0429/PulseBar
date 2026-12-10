@@ -78,6 +78,35 @@ final class SamplingCoordinatorTests: XCTestCase {
         XCTAssertEqual(result.snapshots.map(\.sequence), [1, 2])
         XCTAssertEqual(result.histories, [.empty, .empty])
     }
+
+    func testPausedHistoryWindowChangeAndDashboardReopenDeliverCachedHistory() async {
+        let coordinator = makeCoordinator()
+        let recorder = await MainActor.run { DeliveryRecorder() }
+        await coordinator.setDashboardVisible(true)
+        await coordinator.start { snapshot, history in
+            recorder.record(snapshot: snapshot, history: history)
+        }
+        await coordinator.sampleNow()
+        await coordinator.pause()
+
+        let beforePausedActions = await MainActor.run { recorder.result.snapshots.count }
+        XCTAssertEqual(beforePausedActions, 2)
+
+        await coordinator.setHistoryWindow(.seconds300)
+        let afterWindowChange = await MainActor.run { recorder.result }
+        XCTAssertEqual(afterWindowChange.snapshots.count, 3)
+        XCTAssertEqual(afterWindowChange.snapshots.last?.sequence, 2)
+        XCTAssertEqual(afterWindowChange.histories.last?.memoryUsage.count, 2)
+
+        await coordinator.setDashboardVisible(false)
+        await coordinator.setDashboardVisible(true)
+        let afterReopen = await MainActor.run { recorder.result }
+        XCTAssertEqual(afterReopen.snapshots.count, 4)
+        XCTAssertEqual(afterReopen.snapshots.last?.sequence, 2)
+        XCTAssertEqual(afterReopen.histories.last?.memoryUsage.count, 2)
+
+        await coordinator.stop()
+    }
 }
 
 private func makeCoordinator() -> SamplingCoordinator {

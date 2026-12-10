@@ -24,6 +24,19 @@ public struct RingBuffer<Element: Sendable>: Sendable {
         }
     }
 
+    public func elements(where predicate: (Element) -> Bool) -> [Element] {
+        guard count > 0 else { return [] }
+        let start = count == capacity ? writeIndex : 0
+        var result: [Element] = []
+        result.reserveCapacity(count)
+        for offset in 0..<count {
+            if let element = storage[(start + offset) % capacity], predicate(element) {
+                result.append(element)
+            }
+        }
+        return result
+    }
+
     /// 清空元素并重置写入位置，环形缓存容量保持不变。
     /// - Parameter keepingCapacity: 当前实现始终保留逻辑容量，该参数不会改变行为。
     public mutating func removeAll(keepingCapacity: Bool = true) {

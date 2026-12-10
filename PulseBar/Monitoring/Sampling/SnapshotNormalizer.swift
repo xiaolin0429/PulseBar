@@ -27,6 +27,15 @@ public struct SnapshotNormalizer: Sendable {
         lastNetwork = nil
     }
 
+    /// 仅清零缓存网络快照中的本次累计流量，保留时间戳和其余指标缓存。
+    public mutating func resetNetworkSessionTotals() {
+        guard let cached = lastNetwork else { return }
+        lastNetwork = TimedValue(
+            value: cached.value.withResetSessionTotals(),
+            instant: cached.instant
+        )
+    }
+
     /// 缓存成功值；读取失败时仅用 30 秒内的成功值降级为 stale，超时保持不可用。
     /// 预热状态原样返回；传入 stale 时只按已有缓存时间更新年龄。
     private func normalize<Value>(
