@@ -3,6 +3,8 @@ import SwiftUI
 struct MemoryCardView: View {
     let metric: MetricValue<MemorySnapshot>
     let history: [HistoryPoint]
+    let historyWindow: HistoryWindow
+    let windowEnd: ContinuousClock.Instant?
     @State private var detailsExpanded = false
     @State private var explanationExpanded = false
     @Environment(\.unitSystem) private var unitSystem
@@ -31,7 +33,13 @@ struct MemoryCardView: View {
                     ProgressView(value: snapshot.usageRatio)
                         .tint(pressureColor(snapshot.pressure))
 
-                    PercentTrendChart(points: history, color: .purple, accessibilityName: "内存占用趋势")
+                    PercentTrendChart(
+                        points: history,
+                        color: .purple,
+                        historyWindow: historyWindow,
+                        windowEnd: windowEnd,
+                        accessibilityName: "内存占用趋势"
+                    )
 
                     DisclosureGroup(
                         isExpanded: DashboardMotion.expansionBinding(
@@ -109,6 +117,14 @@ private struct PressureBadge: View {
     let state: MemoryPressureState
 
     var body: some View {
+        if state == .unknown {
+            badge.help("系统尚未上报内存压力事件，内存占用数值仍实时监测。")
+        } else {
+            badge
+        }
+    }
+
+    private var badge: some View {
         Label(label, systemImage: icon)
             .font(.caption2.weight(.medium))
             .foregroundStyle(color)
@@ -122,7 +138,7 @@ private struct PressureBadge: View {
         case .normal: "压力正常"
         case .warning: "压力警告"
         case .critical: "压力严重"
-        case .unknown: "压力未知"
+        case .unknown: "压力待上报"
         }
     }
 
@@ -131,7 +147,7 @@ private struct PressureBadge: View {
         case .normal: "checkmark.circle.fill"
         case .warning: "exclamationmark.triangle.fill"
         case .critical: "xmark.octagon.fill"
-        case .unknown: "questionmark.circle"
+        case .unknown: "circle.dashed"
         }
     }
 

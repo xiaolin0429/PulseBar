@@ -30,13 +30,16 @@ enum AppActions {
 }
 
 struct SettingsWindowButton<Label: View>: View {
+    private let shortcut: KeyboardShortcut?
     private let beforeOpen: () -> Void
     private let label: () -> Label
 
     init(
+        shortcut: KeyboardShortcut? = nil,
         beforeOpen: @escaping () -> Void = {},
         @ViewBuilder label: @escaping () -> Label
     ) {
+        self.shortcut = shortcut
         self.beforeOpen = beforeOpen
         self.label = label
     }
@@ -44,14 +47,28 @@ struct SettingsWindowButton<Label: View>: View {
     @ViewBuilder
     var body: some View {
         if #available(macOS 14.0, *) {
-            ModernSettingsWindowButton(beforeOpen: beforeOpen, label: label)
+            ModernSettingsWindowButton(
+                shortcut: shortcut,
+                beforeOpen: beforeOpen,
+                label: label
+            )
         } else {
-            Button {
-                beforeOpen()
-                AppActions.openSettings()
-            } label: {
-                label()
-            }
+            legacyButton
+        }
+    }
+
+    @ViewBuilder
+    private var legacyButton: some View {
+        let button = Button {
+            beforeOpen()
+            AppActions.openSettings()
+        } label: {
+            label()
+        }
+        if let shortcut {
+            button.keyboardShortcut(shortcut)
+        } else {
+            button
         }
     }
 }
@@ -60,17 +77,23 @@ struct SettingsWindowButton<Label: View>: View {
 private struct ModernSettingsWindowButton<Label: View>: View {
     @Environment(\.openSettings) private var openSettings
 
+    let shortcut: KeyboardShortcut?
     let beforeOpen: () -> Void
     let label: () -> Label
 
     var body: some View {
-        Button {
+        let button = Button {
             beforeOpen()
             AppActions.openSettings {
                 openSettings()
             }
         } label: {
             label()
+        }
+        if let shortcut {
+            button.keyboardShortcut(shortcut)
+        } else {
+            button
         }
     }
 }

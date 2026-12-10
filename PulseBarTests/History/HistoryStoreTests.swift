@@ -10,6 +10,7 @@ final class HistoryStoreTests: XCTestCase {
         buffer.append(3)
         buffer.append(4)
         XCTAssertEqual(buffer.elements(), [2, 3, 4])
+        XCTAssertEqual(buffer.elements { $0 >= 3 }, [3, 4])
     }
 
     func testHistoryUsesMonotonicWindow() {

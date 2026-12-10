@@ -60,4 +60,25 @@ final class MetricFormatterTests: XCTestCase {
             "7%    — \nCPU  MEM"
         )
     }
+
+    func testTwoLineColumnRespectsMinWidthAndExpandsForOverWidthValues() {
+        let label = MetricFormatter.twoLineLabel(
+            columns: [
+                .init(top: "7%", bottom: "CPU", minWidth: 5),
+                .init(top: "↑999M/s", bottom: "↓1000K/s", minWidth: 5)
+            ],
+            spacing: 1
+        )
+
+        XCTAssertEqual(label, " 7%   ↑999M/s \n CPU  ↓1000K/s")
+        let lines = label.split(separator: "\n", omittingEmptySubsequences: false)
+        XCTAssertEqual(lines[0].count, lines[1].count)
+    }
+
+    func testCompactPercentFormatsIntegersAndTenths() {
+        XCTAssertEqual(MetricFormatter.compactPercent(7.4, decimals: false), "7%")
+        XCTAssertEqual(MetricFormatter.compactPercent(7.44, decimals: true), "7.4%")
+        XCTAssertEqual(MetricFormatter.compactPercent(7.96, decimals: true), "8.0%")
+        XCTAssertEqual(MetricFormatter.compactPercent(.nan, decimals: true), "—")
+    }
 }

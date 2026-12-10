@@ -18,12 +18,22 @@ let package = Package(
             path: "PulseBar",
             exclude: [
                 "App",
-                "Features",
+                "Features/Dashboard",
+                "Features/Onboarding",
+                "Features/Settings",
+                "Features/MenuBar/MenuBarLabelImageRenderer.swift",
+                "Features/MenuBar/MenuBarLabelView.swift",
+                "Features/MenuBar/MenuBarPreferences.swift",
                 "Resources",
                 "Shared/AppActions.swift",
                 "Shared/Settings/UnitSystemEnvironment.swift"
             ],
-            sources: ["Monitoring", "Platform", "Shared"],
+            sources: [
+                "Monitoring",
+                "Platform",
+                "Shared",
+                "Features/MenuBar/MenuBarSummary.swift"
+            ],
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedFramework("Network"),
