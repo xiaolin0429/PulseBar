@@ -30,12 +30,12 @@ public struct IOKitDiskRawReader: DiskRawReading {
                 kCFAllocatorDefault,
                 0
             )?.takeRetainedValue(),
-            let statistics = property as? [String: Any],
+            let statistics = property as? NSDictionary,
             let readBytes = uint64(
-                statistics[kIOBlockStorageDriverStatisticsBytesReadKey as String]
+                statistics[kIOBlockStorageDriverStatisticsBytesReadKey]
             ),
             let writtenBytes = uint64(
-                statistics[kIOBlockStorageDriverStatisticsBytesWrittenKey as String]
+                statistics[kIOBlockStorageDriverStatisticsBytesWrittenKey]
             ) else {
                 continue
             }

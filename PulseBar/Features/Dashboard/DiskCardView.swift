@@ -4,6 +4,8 @@ struct DiskCardView: View {
     let metric: MetricValue<DiskSnapshot>
     let readHistory: [HistoryPoint]
     let writeHistory: [HistoryPoint]
+    let historyWindow: HistoryWindow
+    let windowEnd: ContinuousClock.Instant?
     @State private var volumesExpanded = false
     @State private var explanationExpanded = false
     @Environment(\.unitSystem) private var unitSystem
@@ -66,7 +68,9 @@ struct DiskCardView: View {
                         primaryName: String(localized: "读取", locale: locale),
                         secondaryName: String(localized: "写入", locale: locale),
                         primaryColor: .cyan,
-                        secondaryColor: .orange
+                        secondaryColor: .orange,
+                        historyWindow: historyWindow,
+                        windowEnd: windowEnd
                     )
 
                     DisclosureGroup(
@@ -75,22 +79,35 @@ struct DiskCardView: View {
                             reduceMotion: reduceMotion
                         )
                     ) {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             ForEach(snapshot.volumes) { volume in
-                                HStack {
-                                    Image(systemName: volume.isRemovable == true ? "externaldrive" : "internaldrive")
-                                        .foregroundStyle(.secondary)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(volume.name)
-                                        Text(volume.mountPathDisplayName)
-                                            .font(.caption2)
-                                            .foregroundStyle(.tertiary)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                    Text(bytes(volume.availableCapacityBytes))
-                                        .font(.caption)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Image(systemName: volume.isRemovable == true ? "externaldrive" : "internaldrive")
+                                            .foregroundStyle(.secondary)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(volume.name)
+                                            Text(volume.mountPathDisplayName)
+                                                .font(.caption2)
+                                                .foregroundStyle(.tertiary)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer()
+                                        VStack(alignment: .trailing, spacing: 1) {
+                                            Text("\(bytes(volume.availableCapacityBytes)) 可用 / 共 \(bytes(volume.totalCapacityBytes))")
+                                            if volume.totalCapacityBytes == 0 {
+                                                Text("—")
+                                                    .foregroundStyle(.secondary)
+                                            } else {
+                                                Text("已用 \(percent(volume.usageRatio))")
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .font(.caption2)
                                         .monospacedDigit()
+                                    }
+                                    ProgressView(value: min(1, max(0, volume.usageRatio)))
+                                        .tint(volume.usageRatio >= 0.9 ? .orange : .accentColor)
                                 }
                             }
                         }

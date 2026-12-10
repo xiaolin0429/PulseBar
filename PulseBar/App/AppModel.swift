@@ -98,13 +98,17 @@ final class AppModel: ObservableObject {
     }
 
     func togglePaused() {
-        Task {
-            if monitoringState == .paused {
+        if monitoringState == .paused {
+            monitoringState = .monitoring
+            menuBarPresentation.setPaused(false, preferences: menuBarPreferences)
+            Task {
                 await coordinator.resume()
-                monitoringState = .monitoring
-            } else {
+            }
+        } else {
+            monitoringState = .paused
+            menuBarPresentation.setPaused(true, preferences: menuBarPreferences)
+            Task {
                 await coordinator.pause()
-                monitoringState = .paused
             }
         }
     }
@@ -136,6 +140,37 @@ final class AppModel: ObservableObject {
 
     func volumeConfigurationChanged() {
         Task { await coordinator.volumeConfigurationChanged() }
+    }
+
+    func resetNetworkSessionTotals() {
+        if let snapshot = lastSnapshot {
+            let updatedNetwork: MetricValue<NetworkSnapshot>
+            switch snapshot.network {
+            case let .available(network):
+                updatedNetwork = .available(network.withResetSessionTotals())
+            case let .stale(network, age):
+                updatedNetwork = .stale(network.withResetSessionTotals(), age: age)
+            case .warmingUp, .unavailable:
+                updatedNetwork = snapshot.network
+            }
+            let updatedSnapshot = SystemSnapshot(
+                sequence: snapshot.sequence,
+                wallTime: snapshot.wallTime,
+                monotonicTime: snapshot.monotonicTime,
+                cpu: snapshot.cpu,
+                memory: snapshot.memory,
+                disk: snapshot.disk,
+                network: updatedNetwork
+            )
+            lastSnapshot = updatedSnapshot
+            if dashboardIsVisible {
+                dashboardPresentation.publish(
+                    snapshot: updatedSnapshot,
+                    history: dashboardPresentation.history
+                )
+            }
+        }
+        Task { await coordinator.resetNetworkSessionTotals() }
     }
 
     func toggleModule(_ module: MenuBarModule, visible: Bool) {
@@ -187,6 +222,17 @@ final class AppModel: ObservableObject {
         loginItemService.openSystemSettings()
     }
 
+    func refreshLoginItemStatus() {
+        let latestStatus = loginItemService.status
+        if loginItemStatus != latestStatus {
+            loginItemStatus = latestStatus
+        }
+        let enabled = Self.isLoginItemEnabled(latestStatus)
+        if settings.launchAtLogin != enabled {
+            settings.launchAtLogin = enabled
+        }
+    }
+
     /// 恢复应用默认设置并尝试关闭登录项；若系统操作失败，开关保留实际状态。
     func resetSettings() {
         var defaultSettings = settingsRepository.resetSettings()
@@ -215,6 +261,13 @@ final class AppModel: ObservableObject {
         }
         settingsRepository.save(settings)
         applyAppearanceSettings()
+        if let lastSnapshot {
+            let summary = MenuBarSummary(
+                snapshot: lastSnapshot,
+                isPaused: monitoringState == .paused
+            )
+            menuBarPresentation.publish(summary, preferences: menuBarPreferences)
+        }
         Task {
             await coordinator.setRefreshPolicy(settings.refreshPolicy)
             await coordinator.setHistoryWindow(settings.historyWindow)
@@ -241,8 +294,11 @@ final class AppModel: ObservableObject {
         if dashboardIsVisible {
             dashboardPresentation.publish(snapshot: snapshot, history: history)
         }
-        let nextMenuBarSummary = MenuBarSummary(snapshot: snapshot)
-        menuBarPresentation.publish(nextMenuBarSummary)
+        let nextMenuBarSummary = MenuBarSummary(
+            snapshot: snapshot,
+            isPaused: monitoringState == .paused
+        )
+        menuBarPresentation.publish(nextMenuBarSummary, preferences: menuBarPreferences)
         guard monitoringState != .paused else { return }
         let hasFailure = [
             isUnavailable(snapshot.cpu),

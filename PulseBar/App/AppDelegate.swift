@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 localized: "欢迎使用 PulseBar",
                 locale: model.settings.language.locale ?? .current
             ),
-            size: NSSize(width: 560, height: 460),
+            size: NSSize(width: 560, height: 510),
             rootView: root
         )
     }

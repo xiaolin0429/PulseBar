@@ -116,6 +116,19 @@ public struct NetworkSnapshot: Sendable, Equatable {
     public let sessionUploadedBytes: UInt64
     public let localAddresses: [String]
     public let rateState: RateMetricState
+
+    public func withResetSessionTotals() -> NetworkSnapshot {
+        NetworkSnapshot(
+            pathStatus: pathStatus,
+            interface: interface,
+            downloadBytesPerSecond: downloadBytesPerSecond,
+            uploadBytesPerSecond: uploadBytesPerSecond,
+            sessionDownloadedBytes: 0,
+            sessionUploadedBytes: 0,
+            localAddresses: localAddresses,
+            rateState: rateState
+        )
+    }
 }
 
 public struct NetworkInterfaceSnapshot: Sendable, Equatable {

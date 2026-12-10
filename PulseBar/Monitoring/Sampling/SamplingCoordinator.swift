@@ -18,6 +18,7 @@ public actor SamplingCoordinator {
     private var sequence: UInt64 = 0
     private var samplingTask: Task<Void, Never>?
     private var delivery: Delivery?
+    private var lastSnapshot: SystemSnapshot?
 
     public init(
         cpuCollector: CPUCollector = CPUCollector(),
@@ -73,10 +74,17 @@ public actor SamplingCoordinator {
         scheduleLoop()
     }
 
-    public func setDashboardVisible(_ visible: Bool) {
+    public func setDashboardVisible(_ visible: Bool) async {
         guard dashboardVisible != visible else { return }
         dashboardVisible = visible
         restartLoopIfRunning()
+        if visible, isPaused, let snapshot = lastSnapshot, let delivery {
+            let history = historyStore.snapshot(
+                endingAt: snapshot.monotonicTime,
+                window: historyWindow
+            )
+            await delivery(snapshot, history)
+        }
     }
 
     public func setRefreshPolicy(_ policy: RefreshPolicy) {
@@ -85,12 +93,50 @@ public actor SamplingCoordinator {
         restartLoopIfRunning()
     }
 
-    public func setHistoryWindow(_ window: HistoryWindow) {
+    public func setHistoryWindow(_ window: HistoryWindow) async {
+        guard historyWindow != window else { return }
         historyWindow = window
+        guard dashboardVisible, let snapshot = lastSnapshot, let delivery else { return }
+        let history = historyStore.snapshot(
+            endingAt: snapshot.monotonicTime,
+            window: historyWindow
+        )
+        await delivery(snapshot, history)
     }
 
     public func volumeConfigurationChanged() async {
         await diskCollector.invalidateVolumes()
+    }
+
+    public func resetNetworkSessionTotals() async {
+        await networkCollector.resetSessionTotals()
+        snapshotNormalizer.resetNetworkSessionTotals()
+        guard let snapshot = lastSnapshot else { return }
+        let updatedNetwork: MetricValue<NetworkSnapshot>
+        switch snapshot.network {
+        case let .available(network):
+            updatedNetwork = .available(network.withResetSessionTotals())
+        case let .stale(network, age):
+            updatedNetwork = .stale(network.withResetSessionTotals(), age: age)
+        case .warmingUp, .unavailable:
+            updatedNetwork = snapshot.network
+        }
+        let updatedSnapshot = SystemSnapshot(
+            sequence: snapshot.sequence,
+            wallTime: snapshot.wallTime,
+            monotonicTime: snapshot.monotonicTime,
+            cpu: snapshot.cpu,
+            memory: snapshot.memory,
+            disk: snapshot.disk,
+            network: updatedNetwork
+        )
+        lastSnapshot = updatedSnapshot
+        guard dashboardVisible, let delivery else { return }
+        let history = historyStore.snapshot(
+            endingAt: updatedSnapshot.monotonicTime,
+            window: historyWindow
+        )
+        await delivery(updatedSnapshot, history)
     }
 
     public func sampleNow() async {
@@ -103,10 +149,11 @@ public actor SamplingCoordinator {
     private func scheduleLoop() {
         guard samplingTask == nil, !isPaused, !isSleeping else { return }
         let interval = refreshPolicy.interval(dashboardVisible: dashboardVisible)
+        let tolerance = dashboardVisible ? (interval / 10) : (interval / 4)
         samplingTask = Task { [weak self] in
             while !Task.isCancelled {
                 do {
-                    try await Task.sleep(for: interval, tolerance: interval / 10)
+                    try await Task.sleep(for: interval, tolerance: tolerance)
                 } catch {
                     break
                 }
@@ -149,6 +196,7 @@ public actor SamplingCoordinator {
             network: network
         )
         let snapshot = snapshotNormalizer.normalize(rawSnapshot)
+        lastSnapshot = snapshot
         historyStore.append(snapshot)
         let history = dashboardVisible
             ? historyStore.snapshot(endingAt: instant, window: historyWindow)

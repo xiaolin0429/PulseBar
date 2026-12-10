@@ -3,7 +3,10 @@ import SwiftUI
 struct CPUCardView: View {
     let metric: MetricValue<CPUSnapshot>
     let history: [HistoryPoint]
+    let historyWindow: HistoryWindow
+    let windowEnd: ContinuousClock.Instant?
     @State private var coresExpanded = false
+    @State private var explanationExpanded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -24,7 +27,13 @@ struct CPUCardView: View {
                         .monospacedDigit()
                     }
 
-                    PercentTrendChart(points: history, color: .blue, accessibilityName: "CPU 使用率趋势")
+                    PercentTrendChart(
+                        points: history,
+                        color: .blue,
+                        historyWindow: historyWindow,
+                        windowEnd: windowEnd,
+                        accessibilityName: "CPU 使用率趋势"
+                    )
 
                     DisclosureGroup(
                         isExpanded: DashboardMotion.expansionBinding(
@@ -65,6 +74,23 @@ struct CPUCardView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .monospacedDigit()
+                    }
+
+                    DisclosureGroup(
+                        isExpanded: DashboardMotion.expansionBinding(
+                            $explanationExpanded,
+                            reduceMotion: reduceMotion
+                        )
+                    ) {
+                        Text(
+                            "CPU 使用率来自 Mach host_processor_info 的周期差分；百分比以总可用核心 100% 归一化，与活动监视器口径一致。负载平均值为系统 1、5、15 分钟平均就绪队列长度。"
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 6)
+                    } label: {
+                        Label("指标口径", systemImage: "info.circle")
+                            .font(.caption)
                     }
                 }
             }

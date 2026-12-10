@@ -63,12 +63,12 @@ public struct HistoryStore: Sendable {
         window: HistoryWindow
     ) -> DashboardHistory {
         DashboardHistory(
-            cpuUsage: trimmed(cpu.elements(), endingAt: now, window: window),
-            memoryUsage: trimmed(memory.elements(), endingAt: now, window: window),
-            diskRead: trimmed(diskRead.elements(), endingAt: now, window: window),
-            diskWrite: trimmed(diskWrite.elements(), endingAt: now, window: window),
-            networkDownload: trimmed(networkDownload.elements(), endingAt: now, window: window),
-            networkUpload: trimmed(networkUpload.elements(), endingAt: now, window: window)
+            cpuUsage: trimmed(cpu, endingAt: now, window: window),
+            memoryUsage: trimmed(memory, endingAt: now, window: window),
+            diskRead: trimmed(diskRead, endingAt: now, window: window),
+            diskWrite: trimmed(diskWrite, endingAt: now, window: window),
+            networkDownload: trimmed(networkDownload, endingAt: now, window: window),
+            networkUpload: trimmed(networkUpload, endingAt: now, window: window)
         )
     }
 
@@ -83,11 +83,11 @@ public struct HistoryStore: Sendable {
 
     /// 使用单调时钟筛选窗口内的点，避免系统日期调整影响历史过期判断。
     private func trimmed(
-        _ values: [HistoryPoint],
+        _ buffer: RingBuffer<HistoryPoint>,
         endingAt now: ContinuousClock.Instant,
         window: HistoryWindow
     ) -> [HistoryPoint] {
-        values.filter { point in
+        buffer.elements { point in
             point.monotonicTime.duration(to: now) <= window.duration
         }
     }

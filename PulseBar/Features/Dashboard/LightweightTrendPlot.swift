@@ -10,25 +10,33 @@ struct LightweightTrendPlot: View {
     }
 
     var body: some View {
-        GeometryReader { _ in
+        GeometryReader { proxy in
+            let rect = CGRect(origin: .zero, size: proxy.size)
             ZStack {
                 TrendGridShape()
                     .stroke(.separator.opacity(0.35), lineWidth: 0.5)
 
                 ForEach(series) { item in
-                    if item.id == filledSeriesID {
-                        TrendAreaShape(samples: item.samples)
-                            .fill(item.color.opacity(0.12))
-                    }
-                    TrendLineShape(samples: item.samples)
-                        .stroke(
-                            item.color,
-                            style: StrokeStyle(
-                                lineWidth: 1.6,
-                                lineCap: .round,
-                                lineJoin: .round
+                    if item.samples.count == 1, let sample = item.samples.first {
+                        Circle()
+                            .fill(item.color)
+                            .frame(width: 3.5, height: 3.5)
+                            .position(trendPosition(sample, in: rect))
+                    } else {
+                        if item.id == filledSeriesID {
+                            TrendAreaShape(samples: item.samples)
+                                .fill(item.color.opacity(0.12))
+                        }
+                        TrendLineShape(samples: item.samples)
+                            .stroke(
+                                item.color,
+                                style: StrokeStyle(
+                                    lineWidth: 1.6,
+                                    lineCap: .round,
+                                    lineJoin: .round
+                                )
                             )
-                        )
+                    }
                 }
             }
         }
@@ -43,15 +51,18 @@ struct TrendAxisLabels: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(top)
+                .lineLimit(1)
             Spacer(minLength: 0)
             Text(middle)
+                .lineLimit(1)
             Spacer(minLength: 0)
             Text(bottom)
+                .lineLimit(1)
         }
         .font(.system(size: 9))
         .foregroundStyle(.tertiary)
         .monospacedDigit()
-        .frame(width: 30, alignment: .trailing)
+        .frame(width: 36, alignment: .trailing)
     }
 }
 
@@ -76,46 +87,6 @@ struct TrendSeries: Identifiable {
     let samples: [TrendSample]
 }
 
-struct TrendSample {
-    let x: Double
-    let y: Double
-}
-
-enum TrendSamples {
-    /// 将按序排列的历史点映射到归一化坐标，纵轴按正数 upperBound 缩放并夹到 0…1。
-    /// 自定义 sequenceRange 必须包含所有点；横轴采用采样序号，而不是等比例时间间隔。
-    static func make(
-        _ points: [HistoryPoint],
-        upperBound: Double,
-        sequenceRange: ClosedRange<UInt64>? = nil
-    ) -> [TrendSample] {
-        guard let first = points.first, let last = points.last else { return [] }
-        let range = sequenceRange ?? first.sequence...last.sequence
-        let sequenceSpan = max(1, range.upperBound - range.lowerBound)
-        return points.map { point in
-            TrendSample(
-                x: Double(point.sequence - range.lowerBound) / Double(sequenceSpan),
-                y: min(1, max(0, point.value / upperBound))
-            )
-        }
-    }
-
-    /// 合并两条有序序列的首尾序号，使上下行或读写曲线共用横轴；均为空时返回 nil。
-    static func sequenceRange(
-        primary: [HistoryPoint],
-        secondary: [HistoryPoint]
-    ) -> ClosedRange<UInt64>? {
-        let lowerBound = [primary.first?.sequence, secondary.first?.sequence]
-            .compactMap { $0 }
-            .min()
-        let upperBound = [primary.last?.sequence, secondary.last?.sequence]
-            .compactMap { $0 }
-            .max()
-        guard let lowerBound, let upperBound else { return nil }
-        return lowerBound...upperBound
-    }
-}
-
 private struct TrendLineShape: Shape {
     let samples: [TrendSample]
 
@@ -135,8 +106,12 @@ private struct TrendAreaShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard let first = samples.first, let last = samples.last else { return path }
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        guard samples.count > 1,
+              let first = samples.first,
+              let last = samples.last else {
+            return path
+        }
+        path.move(to: CGPoint(x: rect.minX + rect.width * first.x, y: rect.maxY))
         path.addLine(to: trendPosition(first, in: rect))
         for sample in samples.dropFirst() {
             path.addLine(to: trendPosition(sample, in: rect))
